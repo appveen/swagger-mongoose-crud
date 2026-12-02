@@ -117,7 +117,7 @@ function removeDocument(doc, req, type) {
                 })
                 .catch(err => resolve(null));
         } else {
-            doc.remove(req)
+            doc.deleteOne(req)
                 .then(() => {
                     resolve(doc.toObject());
                 })
@@ -362,8 +362,7 @@ CrudController.prototype = {
         if (!this.permanentDeleteData)
             filter['_metadata.deleted'] = false;
         return this.model
-            .find(filter)
-            .count()
+            .countDocuments(filter)
             .exec()
             .then(result => self.Okay(res, result))
             .catch(err => {
@@ -432,10 +431,10 @@ CrudController.prototype = {
                 docs = documents;
                 let promise = Promise.resolve();
                 if (metadata) {
-                    promise = this.model.count(filter)
+                    promise = this.model.countDocuments(filter)
                         .then(_c => {
                             matched = _c;
-                            return this.model.count()
+                            return this.model.countDocuments()
                         })
                         .then(_t => {
                             totalCount = _t;
@@ -714,10 +713,8 @@ CrudController.prototype = {
             self.model.findOne({
                 '_id': id,
                 '_metadata.deleted': false
-            }, function (err, doc) {
-                if (err) {
-                    resolve({ status: 400, data: { message: err.message } });
-                } else if (!doc) {
+            }).then(doc => {
+                if (!doc) {
                     resolve({ status: 404, data: { message: 'Document not found' } });
                 } else {
                     var oldValues = doc.toObject();
@@ -729,10 +726,7 @@ CrudController.prototype = {
                     updated = new self.model(updated);
                     Object.keys(body).forEach(el => updated.markModified(el));
                     updated._oldDoc = JSON.parse(JSON.stringify(oldValues));
-                    updated.save(req, function (err) {
-                        if (err) {
-                            return resolve({ status: 400, data: { message: err.message } });
-                        }
+                    return updated.save(req).then(() => {
                         var logObject = {
                             'operation': 'Update',
                             'user': user,
@@ -745,6 +739,8 @@ CrudController.prototype = {
                         resolve({ status: 200, data: updated });
                     });
                 }
+            }).catch(err => {
+                resolve({ status: 400, data: { message: err.message } });
             });
         });
     },
@@ -798,14 +794,7 @@ CrudController.prototype = {
     },
     _bulkPersist: function (el) {
         var self = this;
-        return new Promise((res, rej) => {
-            self.model.create(el, function (err, doc) {
-                if (err)
-                    res(err);
-                else
-                    res(doc);
-            });
-        });
+        return self.model.create(el).catch(err => err);
     },
     /**
      * Updates an existing document in the DB. The requested document id is read from the
@@ -895,7 +884,7 @@ CrudController.prototype = {
                     return;
                 }
                 document = doc;
-                return doc.remove(req);
+                return doc.deleteOne(req);
             })
             .then(() => {
                 var logObject = {
