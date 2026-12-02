@@ -1,6 +1,6 @@
 {
   "name": "@appveen/swagger-mongoose-crud",
-  "version": "6.13.10",
+  "version": "7.0.0",
   "description": "Swagger Mongoose crud wrapper",
   "main": "index.js",
   "scripts": {
